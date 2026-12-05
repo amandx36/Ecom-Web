@@ -1,0 +1,40 @@
+# Dependencies (heavy folders reinstalled via package.json)
+node_modules/
+.pnp
+.pnp.js
+
+# Environment variables & secrets (CRITICAL: keeps Razorpay keys & DB URIs safe)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.pem
+
+# Frontend build outputs (regenerated during deployment)
+dist/
+build/
+.next/
+out/
+
+# Logs & runtime debug files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Cache & temporary files
+.cache/
+.eslintcache
+.parcel-cache
+*.tsbuildinfo
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo

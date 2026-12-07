@@ -1,177 +1,191 @@
-
 "use client";
 
 import { useState } from "react";
-import { useCart } from "@/app/context/CartContext";
 import { useRouter } from "next/navigation";
+import Script from "next/script";
+import { useCart } from "../context/CartContext";
 
 export default function CheckoutPage() {
+  const router = useRouter();
+  const { cart, clearCart } = useCart();
 
-    const router = useRouter();
+  const [customer, setCustomer] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-    const { cart, loaded } = useCart();
+  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-    const [form, setForm] = useState({
-        name: "",
-        email: "",
-        phone: "",
-        address: "",
-        city: "",
-        pincode: ""
-    });
+  const handlePayment = async (e) => {
+    e.preventDefault();
+    setError("");
 
-    const [loading, setLoading] = useState(false);
-
-    function handleChange(e) {
-        setForm({
-            ...form,
-            [e.target.name]: e.target.value
-        });
+    if (cart.length === 0) {
+      setError("Your cart is empty.");
+      return;
     }
 
-    async function handleSubmit(e) {
+    if (!window.Razorpay) {
+      setError("Payment gateway failed to load. Please refresh and try again.");
+      return;
+    }
 
-        e.preventDefault();
+    setLoading(true);
 
-        if (!cart.length) {
-            alert("Your cart is empty");
-            return;
-        }
+    try {
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
-        setLoading(true);
+      // 1. Create verified server-side order
+      const createRes = await fetch(`${apiUrl}/payments/create-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customer,
+          items: cart.map((item) => ({
+            productId: item._id,
+            quantity: item.quantity,
+          })),
+        }),
+      });
 
-        try {
+      const orderData = await createRes.json();
+      if (!createRes.ok) {
+        throw new Error(orderData.message || "Unable to initiate checkout");
+      }
 
-            // Payment integration comes next.
-            console.log("Customer details:", form);
-            console.log("Cart:", cart);
+      // 2. Open Razorpay Checkout Modal
+      const options = {
+        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "Ecom Store",
+        description: `Order #${orderData.orderId}`,
+        order_id: orderData.razorpayOrderId,
+        prefill: {
+          name: customer.name,
+          email: customer.email,
+          contact: customer.phone,
+        },
+        theme: {
+          color: "#111827",
+        },
+        handler: async function (response) {
+          try {
+            // 3. Verify payment signature on backend
+            const verifyRes = await fetch(`${apiUrl}/payments/verify`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
 
-            alert("Checkout details captured!");
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok) {
+              throw new Error(verifyData.message || "Payment verification failed");
+            }
 
-        } catch (error) {
-
-            console.error(error);
-
-        } finally {
-
+            if (clearCart) clearCart();
+            router.push(`/orders/${verifyData.orderId}`);
+          } catch (verifyErr) {
+            setError(verifyErr.message);
             setLoading(false);
-        }
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setLoading(false);
+          },
+        },
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.on("payment.failed", function (response) {
+        setError(response.error?.description || "Payment failed. Please try again.");
+        setLoading(false);
+      });
+      rzp.open();
+    } catch (err) {
+      setError(err.message);
+      setLoading(false);
     }
+  };
 
-    if (!loaded) return <main className="page-container">Loading...</main>;
+  return (
+    <div className="max-w-3xl mx-auto p-6">
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
 
-    if (!cart.length) {
-        return (
-            <main className="page-container">
-                <h2>Your cart is empty</h2>
-                <button onClick={() => router.push("/")}>
-                    Shop Now
-                </button>
-            </main>
-        );
-    }
+      <h1 className="text-2xl font-bold mb-6">Checkout</h1>
 
-    return (
-        <main className="page-container">
+      {error && (
+        <div className="mb-4 p-3 rounded bg-red-100 text-red-700 text-sm">
+          {error}
+        </div>
+      )}
 
-            <h1>Checkout</h1>
+      <form onSubmit={handlePayment} className="space-y-4">
+        <div>
+          <label className="block text-sm font-medium mb-1">Full Name</label>
+          <input
+            type="text"
+            required
+            value={customer.name}
+            onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
+            className="w-full border rounded p-2"
+          />
+        </div>
 
-            <div className="checkout-layout">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium mb-1">Email</label>
+            <input
+              type="email"
+              required
+              value={customer.email}
+              onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
+              className="w-full border rounded p-2"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium mb-1">Phone</label>
+            <input
+              type="tel"
+              required
+              value={customer.phone}
+              onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
+              className="w-full border rounded p-2"
+            />
+          </div>
+        </div>
 
-                <form
-                    className="checkout-form"
-                    onSubmit={handleSubmit}
-                >
+        <div>
+          <label className="block text-sm font-medium mb-1">Shipping Address</label>
+          <textarea
+            required
+            rows={3}
+            value={customer.address}
+            onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
+            className="w-full border rounded p-2"
+          />
+        </div>
 
-                    <h2>Delivery Details</h2>
-
-                    <label>Full Name</label>
-                    <input
-                        name="name"
-                        value={form.name}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <label>Email</label>
-                    <input
-                        type="email"
-                        name="email"
-                        value={form.email}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <label>Phone</label>
-                    <input
-                        type="tel"
-                        name="phone"
-                        pattern="[0-9]{10}"
-                        value={form.phone}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <label>Delivery Address</label>
-                    <textarea
-                        name="address"
-                        value={form.address}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <label>City</label>
-                    <input
-                        name="city"
-                        value={form.city}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <label>PIN Code</label>
-                    <input
-                        name="pincode"
-                        pattern="[0-9]{6}"
-                        value={form.pincode}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <button
-                        type="submit"
-                        className="primary-btn"
-                        disabled={loading}
-                    >
-                        {loading ? "Processing..." : "Continue to Payment"}
-                    </button>
-
-                </form>
-
-                <aside className="summary-card">
-
-                    <h2>Your Items</h2>
-
-                    {cart.map(item => (
-                        <div className="summary-row" key={item._id}>
-                            <span>
-                                {item.name} × {item.quantity}
-                            </span>
-
-                            <strong>
-                                ₹{(item.price * item.quantity).toLocaleString("en-IN")}
-                            </strong>
-                        </div>
-                    ))}
-
-                    <p className="muted">
-                        Final shipping and tax calculations
-                        will be performed by the backend.
-                    </p>
-
-                </aside>
-
-            </div>
-
-        </main>
-    );
+        <div className="border-t pt-4 flex items-center justify-between">
+          <span className="text-lg font-semibold">Total: ₹{subtotal.toFixed(2)}</span>
+          <button
+            type="submit"
+            disabled={loading || cart.length === 0}
+            className="bg-black text-white px-6 py-2.5 rounded font-medium disabled:opacity-50"
+          >
+            {loading ? "Processing..." : `Pay ₹${subtotal.toFixed(2)}`}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
 }

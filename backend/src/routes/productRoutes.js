@@ -5,10 +5,10 @@ const {
     getProductById
 } = require("../controller/ProductController");
 
-// GET ALL PRODUCTS
+//get all product 
 router.get("/", getProducts);
 
-// GET SINGLE PRODUCT
+//single product 
 router.get("/:id", getProductById);
 
 module.exports = router;

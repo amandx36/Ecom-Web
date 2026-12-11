@@ -10,13 +10,13 @@ const {
 
 const paymentLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 30, // limit each IP to 30 payment requests per window
+  max: 30, // limiting each ip 
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many payment requests, please try again later." },
 });
 
-// Raw body parser specifically for Razorpay webhook signature verification (do NOT rate-limit Razorpay webhooks)
+// Raw body parser specifically for Razorpay webhook signature verification 
 router.post(
   "/webhook",
   express.raw({ type: "application/json" }),
@@ -26,5 +26,6 @@ router.post(
 router.post("/create-order", paymentLimiter, express.json(), createOrder);
 router.post("/verify", paymentLimiter, express.json(), verifyPayment);
 router.get("/orders/:id", getOrderById);
-
+router.get("/orders/:id/track", trackOrder);
+router.post("/orders/:id/retry-shipment", retryShipment);
 module.exports = router;

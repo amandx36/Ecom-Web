@@ -22,6 +22,19 @@ const orderSchema = new mongoose.Schema(
       phone: { type: String, required: true, trim: true },
       address: { type: String, required: true, trim: true },
     },
+    // for preventing the duplicate shipment 
+shipmentCreated: { type: Boolean, default: false },
+delivery: {
+  awbCode: { type: String },
+  courierName: { type: String },
+  status: {
+    type: String,
+    enum: ["PENDING", "PICKUP_SCHEDULED", "IN_TRANSIT", "OUT_FOR_DELIVERY", "DELIVERED", "FAILED"],
+    default: "PENDING",
+  },
+  estimatedDelivery: { type: Date },
+  lastLocation: { type: String },
+},
     items: {
       type: [orderItemSchema],
       required: true,

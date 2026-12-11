@@ -6,6 +6,9 @@ const {
   verifyPayment,
   handleWebhook,
   getOrderById,
+  trackOrder,
+  retryShipment
+
 } = require("../controller/PaymentController");
 
 const paymentLimiter = rateLimit({

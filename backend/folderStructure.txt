@@ -1,0 +1,78 @@
+.
+├── folderStructure.txt
+├── MIGRATION.md
+├── pom.xml
+├── src
+│   └── main
+│       ├── java
+│       │   └── com
+│       │       └── ecom
+│       │           └── backend
+│       │               ├── config
+│       │               │   ├── DotEnvEnvironmentPostProcessor.java
+│       │               │   ├── MongoTransactionConfig.java
+│       │               │   ├── PaymentRateLimitFilter.java
+│       │               │   ├── RequestLoggingFilter.java
+│       │               │   └── SecurityConfig.java
+│       │               ├── controller
+│       │               │   ├── PaymentController.java
+│       │               │   └── ProductController.java
+│       │               ├── EcomBackendApplication.java
+│       │               ├── repository
+│       │               │   └── MongoDocumentRepository.java
+│       │               ├── service
+│       │               │   ├── DeliveryService.java
+│       │               │   ├── FulfillmentService.java
+│       │               │   ├── PaymentGatewayService.java
+│       │               │   └── SeedDataRunner.java
+│       │               └── util
+│       │                   └── JsonValues.java
+│       └── resources
+│           ├── application.properties
+│           └── META-INF
+│               └── spring.factories
+├── target
+│   ├── classes
+│   │   ├── application.properties
+│   │   ├── com
+│   │   │   └── ecom
+│   │   │       └── backend
+│   │   │           ├── config
+│   │   │           │   ├── DotEnvEnvironmentPostProcessor.class
+│   │   │           │   ├── MongoTransactionConfig.class
+│   │   │           │   ├── PaymentRateLimitFilter$Window.class
+│   │   │           │   ├── PaymentRateLimitFilter.class
+│   │   │           │   ├── RequestLoggingFilter.class
+│   │   │           │   └── SecurityConfig.class
+│   │   │           ├── controller
+│   │   │           │   ├── PaymentController$1.class
+│   │   │           │   ├── PaymentController.class
+│   │   │           │   └── ProductController.class
+│   │   │           ├── EcomBackendApplication.class
+│   │   │           ├── repository
+│   │   │           │   └── MongoDocumentRepository.class
+│   │   │           ├── service
+│   │   │           │   ├── DeliveryService.class
+│   │   │           │   ├── FulfillmentService$OutOfStock.class
+│   │   │           │   ├── FulfillmentService.class
+│   │   │           │   ├── PaymentGatewayService.class
+│   │   │           │   └── SeedDataRunner.class
+│   │   │           └── util
+│   │   │               └── JsonValues.class
+│   │   └── META-INF
+│   │       └── spring.factories
+│   ├── ecom-backend-java-1.0.0.jar
+│   ├── ecom-backend-java-1.0.0.jar.original
+│   ├── generated-sources
+│   │   └── annotations
+│   ├── maven-archiver
+│   │   └── pom.properties
+│   └── maven-status
+│       └── maven-compiler-plugin
+│           └── compile
+│               └── default-compile
+│                   ├── createdFiles.lst
+│                   └── inputFiles.lst
+└── test
+
+33 directories, 43 files

@@ -1,16 +1,14 @@
 package com.ecom.backend.repository;
 
-import org.springframework.data.mongodb.core.MongoTemplate;
+import java.util.List;
+
 import org.springframework.data.mongodb.core.FindAndModifyOptions;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Repository;
-import java.util.List;
 
-/**
- * Collection-oriented persistence boundary. Raw BSON Documents intentionally
- * retain Mongoose fields not owned by this service (for example __v).
- */
+
 @Repository
 public class MongoDocumentRepository {
     private final MongoTemplate mongo;

@@ -1,11 +1,12 @@
 package com.ecom.backend.service;
 
 import com.ecom.backend.repository.MongoDocumentRepository;
+import com.ecom.backend.dto.request.CheckoutRequest;
+import com.ecom.backend.dto.response.CheckoutResponse;
 import com.ecom.backend.util.JsonValues;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.json.JSONObject;
-import org.springframework.http.ResponseEntity;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.stereotype.Service;
@@ -24,12 +25,11 @@ public class PaymentCheckoutService {
         this.gateway = gateway;
     }
 
-    public ResponseEntity<?> createOrder(Map<String, Object> request) {
+    public UseCaseResult createOrder(CheckoutRequest request) {
         try {
-            Map<String, Object> body = request == null ? Map.of() : request;
-            Object rawItems = body.get("items");
-            Map<String, Object> customer = JsonValues.map(body.get("customer"));
-            if (!(rawItems instanceof List<?> items) || items.isEmpty()) {
+            List<CheckoutRequest.CartItem> items = request == null ? null : request.items();
+            CheckoutRequest.Customer customer = request == null ? null : request.customer();
+            if (items == null || items.isEmpty()) {
                 return message(400, "Cart is empty");
             }
             if (!hasCustomerDetails(customer)) {
@@ -37,10 +37,8 @@ public class PaymentCheckoutService {
             }
 
             List<String> productIds = items.stream()
-                    .map(JsonValues::map)
-                    .map(item -> item.get("productId"))
+                    .map(CheckoutRequest.CartItem::productId)
                     .filter(Objects::nonNull)
-                    .map(Object::toString)
                     .toList();
             if (productIds.stream().anyMatch(id -> JsonValues.objectId(id) == null)) {
                 return message(500, "Failed to initiate payment order");
@@ -56,7 +54,7 @@ public class PaymentCheckoutService {
             Cart cart = validateCart(items, products);
             if (cart.error() != null) return cart.error();
 
-            String email = customer.get("email").toString().trim().toLowerCase(Locale.ROOT);
+            String email = customer.email().trim().toLowerCase(Locale.ROOT);
             JSONObject gatewayOrder = gateway.createOrder(cart.amountInPaise(), CURRENCY,
                     "rcpt_" + System.currentTimeMillis(), email);
             Date now = new Date();
@@ -73,29 +71,26 @@ public class PaymentCheckoutService {
                     .append("updatedAt", now);
             order = documents.insert(order, "orders");
 
-            return ResponseEntity.status(201).body(Map.of(
-                    "orderId", order.getObjectId("_id").toHexString(),
-                    "razorpayOrderId", gatewayOrder.getString("id"),
-                    "amount", gatewayOrder.getInt("amount"),
-                    "currency", gatewayOrder.getString("currency")));
+            return UseCaseResult.of(201, new CheckoutResponse(
+                    order.getObjectId("_id").toHexString(), gatewayOrder.getString("id"),
+                    gatewayOrder.getInt("amount"), gatewayOrder.getString("currency")));
         } catch (Exception error) {
             System.err.println("[CREATE-ORDER] Error: " + error);
             return message(500, "Failed to initiate payment order");
         }
     }
 
-    private Cart validateCart(List<?> items, Map<String, Document> products) {
+    private Cart validateCart(List<CheckoutRequest.CartItem> items, Map<String, Document> products) {
         double total = 0;
         List<Document> verifiedItems = new ArrayList<>();
-        for (Object raw : items) {
-            Map<String, Object> item = JsonValues.map(raw);
-            String productId = String.valueOf(item.get("productId"));
+        for (CheckoutRequest.CartItem item : items) {
+            String productId = String.valueOf(item.productId());
             Document product = products.get(productId);
             if (product == null) return Cart.invalid(message(404, "Product not found: " + productId));
 
             int quantity;
             try {
-                double parsed = item.get("quantity") == null ? 0 : Double.parseDouble(item.get("quantity").toString());
+                double parsed = item.quantity() == null ? 0 : Double.parseDouble(item.quantity().toString());
                 if (!Double.isFinite(parsed) || parsed != Math.rint(parsed) || parsed < 1 || parsed > Integer.MAX_VALUE) {
                     return Cart.invalid(message(400, "Invalid quantity for " + product.getString("name")));
                 }
@@ -114,17 +109,17 @@ public class PaymentCheckoutService {
         return new Cart(total, (int) Math.round(total * 100), verifiedItems, null);
     }
 
-    private static boolean hasCustomerDetails(Map<String, Object> customer) {
-        return truthy(customer.get("name")) && truthy(customer.get("email"))
-                && truthy(customer.get("phone")) && truthy(customer.get("address"));
+    private static boolean hasCustomerDetails(CheckoutRequest.Customer customer) {
+        return customer != null && truthy(customer.name()) && truthy(customer.email())
+                && truthy(customer.phone()) && truthy(customer.address());
     }
 
-    private static Map<String, Object> normalizedCustomer(Map<String, Object> customer, String email) {
+    private static Map<String, Object> normalizedCustomer(CheckoutRequest.Customer customer, String email) {
         Map<String, Object> normalized = new LinkedHashMap<>();
-        normalized.put("name", customer.get("name").toString().trim());
+        normalized.put("name", customer.name().trim());
         normalized.put("email", email);
-        normalized.put("phone", customer.get("phone").toString().trim());
-        normalized.put("address", customer.get("address").toString().trim());
+        normalized.put("phone", customer.phone().trim());
+        normalized.put("address", customer.address().trim());
         return normalized;
     }
 
@@ -132,11 +127,11 @@ public class PaymentCheckoutService {
         return value != null && !value.toString().isEmpty() && !Boolean.FALSE.equals(value);
     }
 
-    private static ResponseEntity<Map<String, String>> message(int status, String message) {
-        return ResponseEntity.status(status).body(Map.of("message", message));
+    private static UseCaseResult message(int status, String message) {
+        return UseCaseResult.of(status, Map.of("message", message));
     }
 
-    private record Cart(double total, int amountInPaise, List<Document> items, ResponseEntity<?> error) {
-        private static Cart invalid(ResponseEntity<?> error) { return new Cart(0, 0, List.of(), error); }
+    private record Cart(double total, int amountInPaise, List<Document> items, UseCaseResult error) {
+        private static Cart invalid(UseCaseResult error) { return new Cart(0, 0, List.of(), error); }
     }
 }

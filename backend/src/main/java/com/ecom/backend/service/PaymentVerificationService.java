@@ -1,6 +1,7 @@
 package com.ecom.backend.service;
 
 import com.ecom.backend.repository.MongoDocumentRepository;
+import com.ecom.backend.dto.request.PaymentVerificationRequest;
 import com.ecom.backend.util.JsonValues;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,7 +11,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Mac;
@@ -43,12 +43,11 @@ public class PaymentVerificationService {
         this.webhookSecret = webhookSecret;
     }
 
-    public ResponseEntity<?> verifyPayment(Map<String, Object> request) {
+    public UseCaseResult verifyPayment(PaymentVerificationRequest request) {
         try {
-            Map<String, Object> body = request == null ? Map.of() : request;
-            String orderId = string(body.get("razorpay_order_id"));
-            String paymentId = string(body.get("razorpay_payment_id"));
-            String signature = string(body.get("razorpay_signature"));
+            String orderId = request == null ? null : request.orderId();
+            String paymentId = request == null ? null : request.paymentId();
+            String signature = request == null ? null : request.signature();
             if (blank(orderId) || blank(paymentId) || blank(signature)) {
                 return message(400, "Missing payment verification fields");
             }
@@ -79,14 +78,14 @@ public class PaymentVerificationService {
             response.put("orderId", fulfilled.getObjectId("_id").toHexString());
             response.put("status", status);
             response.put("delivery", JsonValues.json(fulfilled.get("delivery")));
-            return ResponseEntity.ok(response);
+            return UseCaseResult.of(200, response);
         } catch (Exception error) {
             System.err.println("[VERIFY] Error: " + error);
             return message(500, "Payment verification failed");
         }
     }
 
-    public ResponseEntity<?> processWebhook(byte[] rawBody, String signature) {
+    public UseCaseResult processWebhook(byte[] rawBody, String signature) {
         try {
             if (blank(signature) || blank(webhookSecret) || rawBody == null) {
                 return message(400, "Invalid webhook request");
@@ -107,7 +106,7 @@ public class PaymentVerificationService {
             } else if ("payment.failed".equals(eventType)) {
                 processFailedPayment(payment);
             }
-            return ResponseEntity.ok(Map.of("status", "ok"));
+            return UseCaseResult.of(200, Map.of("status", "ok"));
         } catch (Exception error) {
             System.err.println("[WEBHOOK] ERROR: " + error);
             return message(500, "Webhook processing error");
@@ -154,8 +153,8 @@ public class PaymentVerificationService {
         return HexFormat.of().formatHex(mac.doFinal(body));
     }
 
-    private static ResponseEntity<Map<String, String>> message(int status, String text) {
-        return ResponseEntity.status(status).body(Map.of("message", text));
+    private static UseCaseResult message(int status, String text) {
+        return UseCaseResult.of(status, Map.of("message", text));
     }
 
     private static boolean blank(String value) { return value == null || value.isBlank(); }

@@ -6,7 +6,6 @@ import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -21,22 +20,22 @@ public class ProductCatalogService {
         this.documents = documents;
     }
 
-    public ResponseEntity<?> getProducts() {
+    public UseCaseResult getProducts() {
         List<Object> products = documents.find(Query.query(Criteria.where("isActive").is(true)), Document.class, "products")
                 .stream().map(JsonValues::json).toList();
-        return ResponseEntity.ok(Map.of("success", true, "count", products.size(), "products", products));
+        return UseCaseResult.of(200, Map.of("success", true, "count", products.size(), "products", products));
     }
 
-    public ResponseEntity<?> getProductById(String id) {
+    public UseCaseResult getProductById(String id) {
         ObjectId objectId = JsonValues.objectId(id);
         if (objectId == null) {
-            return ResponseEntity.status(500).body(Map.of("success", false,
+            return UseCaseResult.of(500, Map.of("success", false,
                     "message", "Cast to ObjectId failed for value \"" + id + "\" at path \"_id\""));
         }
 
         Document product = documents.findOne(Query.query(Criteria.where("_id").is(objectId).and("isActive").is(true)),
                 Document.class, "products");
-        if (product == null) return ResponseEntity.status(404).body(Map.of("success", false, "message", "Product not found"));
-        return ResponseEntity.ok(Map.of("success", true, "product", JsonValues.json(product)));
+        if (product == null) return UseCaseResult.of(404, Map.of("success", false, "message", "Product not found"));
+        return UseCaseResult.of(200, Map.of("success", true, "product", JsonValues.json(product)));
     }
 }

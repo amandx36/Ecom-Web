@@ -29,10 +29,10 @@ public  class UserRepository{
             Criteria.where("email").is(Email)
         );
         System.out.println("user query of finding is run "); 
-        return mongoTemplate.exists(query,User.class,Email);
+        return mongoTemplate.exists(query, User.class, COLLECTION);
     }
     //  query  for saving 
-    public User user (User user ){
+    public User save (User user ){
         System.out.println("User query for inserting is run ");
         return mongoTemplate.insert(user);
     }

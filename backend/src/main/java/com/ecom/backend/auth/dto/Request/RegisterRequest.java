@@ -10,7 +10,7 @@ public  record  RegisterRequest(
     String name,
     
     @NotNull
-    Email email ,
+    String  email ,
 
     @NotNull
     @Size(min=5,max=50)

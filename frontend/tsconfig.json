@@ -29,6 +29,6 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
     "**/*.mts"
-, "app/products/[id]/page.js"  ],
+, "app/products/[id]/page.js", "app/(auth)/layout.js"  ],
   "exclude": ["node_modules"]
 }
